@@ -197,11 +197,34 @@
     .btn-audio { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; padding: 10px 18px; }
     .btn-sm { padding: 5px 9px; font-size: 0.82rem; }
 
+    .nav-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .nav-row .btn {
+      flex: 1;
+      max-width: 140px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+    }
+
+    .card-counter {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-align: center;
+      min-width: 64px;
+    }
+
     .grade-row {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      margin-top: 14px;
+      margin-top: 10px;
     }
 
     .grade-row .btn { padding: 12px 8px; font-size: 0.92rem; }
@@ -213,6 +236,13 @@
       min-height: 18px;
       margin-top: 8px;
       font-size: 0.82rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .shortcut-note {
+      margin-top: 6px;
+      font-size: 0.78rem;
       color: var(--muted);
       text-align: center;
     }
@@ -314,11 +344,14 @@
     <!-- TAB 1: HỌC -->
     <div id="tab-study" class="panel active">
       <div class="controls-row">
-        <select id="filterMode">
-          <option value="due">Cần ôn hôm nay</option>
-          <option value="all">Tất cả thẻ</option>
-          <option value="new">Chỉ thẻ chưa học</option>
-        </select>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <select id="filterMode">
+            <option value="due">Cần ôn hôm nay</option>
+            <option value="all">Tất cả thẻ</option>
+            <option value="new">Chỉ thẻ chưa học</option>
+          </select>
+          <button id="btnShuffle" type="button" class="btn btn-sm" title="Xáo trộn thứ tự thẻ">🔀 Trộn thẻ</button>
+        </div>
         <div style="display:flex; gap:6px;">
           <select id="audioEngine" title="Nguồn phát âm">
             <option value="google">Google Translate</option>
@@ -342,6 +375,12 @@
         </div>
       </div>
 
+      <div id="navRow" class="nav-row">
+        <button id="btnPrev" type="button" class="btn">← Trước</button>
+        <span id="cardCounter" class="card-counter">0 / 0</span>
+        <button id="btnNext" type="button" class="btn">Sau →</button>
+      </div>
+
       <div id="gradeRow" class="grade-row">
         <button id="btnAgain" type="button" class="btn btn-again">Quên</button>
         <button id="btnHard" type="button" class="btn btn-hard">Ôn lại (1 ngày)</button>
@@ -349,6 +388,9 @@
       </div>
 
       <div id="audioStatus" class="audio-status"></div>
+      <div class="shortcut-note">
+        Máy tính: ← / → (chuyển thẻ) · Space (lật) · R (nghe) · 1 / 2 / 3 (đánh giá)
+      </div>
     </div>
 
     <!-- TAB 2: THÊM THẺ -->
@@ -368,7 +410,8 @@
         <p style="margin:0 0 8px; font-size:0.86rem; color:var(--muted);">
           Mỗi dòng 1 từ, ngăn cách bằng dấu <code>|</code>, dấu <code>;</code>, dấu <code>,</code> hoặc copy từ Excel/Sheets (Tab).
         </p>
-        <textarea id="inBulk" placeholder="学习 | xuéxí | Học tập&#10;加油 | jiāyóu | Cố lên"></textarea>
+        <textarea id="inBulk" placeholder="学习 | xuéxí | Học tập
+加油 | jiāyóu | Cố lên"></textarea>
         <button id="btnAddBulk" type="button" class="btn btn-primary">Gửi danh sách lên Sheet</button>
       </div>
 
@@ -403,8 +446,8 @@
   </div>
 
   <script>
-    // >>> CHỈ CẦN SỬA ĐÚNG 1 DÒNG BÊN DƯỚI (dán link /exec từ Bước 2 vào giữa 2 dấu nháy) <<<
-    const API_URL = 'https://script.google.com/macros/s/AKfycbySLBPRswFLnWz5EZvfVK009N8ElsZ_dDyrkmcEwXtUoguu2ui4AUBHqI_DsmlZr-P-/exec';
+    // >>> DÁN LẠI LINK /exec CŨ VÀO GIỮA 2 DẤU NHÁY ĐƠN BÊN DƯỚI <<<
+    const API_URL = 'DAN_LINK_GOOGLE_APPS_SCRIPT_VAO_DAY';
 
     const CACHE_KEY = 'zh_flashcards_sheet_cache_v1';
     const DAY_MS = 24 * 60 * 60 * 1000;
@@ -421,6 +464,8 @@
     const cardPinyin = document.getElementById('cardPinyin');
     const cardMeaning = document.getElementById('cardMeaning');
     const btnSpeak = document.getElementById('btnSpeak');
+    const navRow = document.getElementById('navRow');
+    const cardCounter = document.getElementById('cardCounter');
     const gradeRow = document.getElementById('gradeRow');
     const audioStatus = document.getElementById('audioStatus');
     const filterMode = document.getElementById('filterMode');
@@ -505,6 +550,15 @@
       document.getElementById('statMastered').textContent = `Đã thuộc: ${masteredCount}`;
     }
 
+    function stopAudio() {
+      playSeq++;
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
     function renderStudy() {
       updateStats();
       const queue = getQueue();
@@ -518,11 +572,14 @@
           : 'Không còn thẻ nào cần ôn. Chọn "Tất cả thẻ" nếu muốn xem lại.';
         cardBox.classList.add('flipped');
         btnSpeak.style.display = 'none';
+        navRow.style.visibility = 'hidden';
         gradeRow.style.visibility = 'hidden';
+        cardCounter.textContent = '0 / 0';
         return;
       }
 
       btnSpeak.style.display = 'inline-block';
+      navRow.style.visibility = 'visible';
       gradeRow.style.visibility = 'visible';
 
       if (currentIndex >= queue.length) currentIndex = 0;
@@ -530,6 +587,27 @@
       cardHanziFront.textContent = card.hanzi;
       cardPinyin.textContent = card.pinyin || '(chưa có phiên âm)';
       cardMeaning.textContent = card.meaning || '(chưa có nghĩa)';
+      cardCounter.textContent = `${currentIndex + 1} / ${queue.length}`;
+    }
+
+    function goPrev() {
+      const q = getQueue();
+      if (q.length === 0) return;
+      stopAudio();
+      audioStatus.textContent = '';
+      currentIndex = (currentIndex - 1 + q.length) % q.length;
+      isFlipped = false;
+      renderStudy();
+    }
+
+    function goNext() {
+      const q = getQueue();
+      if (q.length === 0) return;
+      stopAudio();
+      audioStatus.textContent = '';
+      currentIndex = (currentIndex + 1) % q.length;
+      isFlipped = false;
+      renderStudy();
     }
 
     function renderList() {
@@ -624,15 +702,10 @@
       if (event) event.stopPropagation();
       if (!text) return;
 
-      const mySeq = ++playSeq;
+      stopAudio();
+      const mySeq = playSeq;
       const speed = parseFloat(audioSpeed.value) || 1;
       audioStatus.textContent = '';
-
-      if (currentAudio) {
-        currentAudio.pause();
-        currentAudio = null;
-      }
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
       if (audioEngine.value === 'browser' || text.length > 180) {
         speakBrowser(text, speed);
@@ -662,6 +735,8 @@
     async function gradeCurrent(type) {
       const queue = getQueue();
       if (queue.length === 0) return;
+      stopAudio();
+      audioStatus.textContent = '';
       const card = queue[currentIndex];
       const now = Date.now();
 
@@ -787,6 +862,19 @@
 
     document.getElementById('btnRefresh').addEventListener('click', syncFromSheet);
 
+    document.getElementById('btnShuffle').addEventListener('click', () => {
+      if (cards.length < 2) return;
+      stopAudio();
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+      currentIndex = 0;
+      isFlipped = false;
+      renderStudy();
+      audioStatus.textContent = 'Đã trộn thứ tự thẻ ngẫu nhiên.';
+    });
+
     cardBox.addEventListener('click', () => {
       if (getQueue().length === 0) return;
       isFlipped = !isFlipped;
@@ -798,11 +886,16 @@
       if (q[currentIndex]) speak(q[currentIndex].hanzi, e);
     });
 
+    document.getElementById('btnPrev').addEventListener('click', goPrev);
+    document.getElementById('btnNext').addEventListener('click', goNext);
+
     document.getElementById('btnAgain').addEventListener('click', () => gradeCurrent('again'));
     document.getElementById('btnHard').addEventListener('click', () => gradeCurrent('hard'));
     document.getElementById('btnGood').addEventListener('click', () => gradeCurrent('good'));
 
     filterMode.addEventListener('change', () => {
+      stopAudio();
+      audioStatus.textContent = '';
       currentIndex = 0;
       isFlipped = false;
       renderStudy();
@@ -849,7 +942,9 @@
         e.preventDefault();
         isFlipped = !isFlipped;
         cardBox.classList.toggle('flipped', isFlipped);
-      } else if (e.key.toLowerCase() === 'r') speak(q[currentIndex].hanzi);
+      } else if (e.key === 'ArrowLeft') goPrev();
+      else if (e.key === 'ArrowRight') goNext();
+      else if (e.key.toLowerCase() === 'r') speak(q[currentIndex].hanzi);
       else if (e.key === '1') gradeCurrent('again');
       else if (e.key === '2') gradeCurrent('hard');
       else if (e.key === '3') gradeCurrent('good');
