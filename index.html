@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>Flashcard Tiếng Trung</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --surface: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --success: #16a34a;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px 14px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                   "Microsoft YaHei", "Noto Sans SC", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container { max-width: 720px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    h1 { margin: 0; font-size: 1.25rem; }
+
+    .sync-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .sync-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .sync-pill.ok { color: #166534; background: #dcfce7; border-color: #bbf7d0; }
+    .sync-pill.err { color: #991b1b; background: #fee2e2; border-color: #fecaca; }
+
+    .stats {
+      display: flex;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .stats span {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+    }
+
+    .panel.active { display: block; }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      font-size: 0.88rem;
+    }
+
+    select, input[type="text"], textarea {
+      font: inherit;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .card-box {
+      min-height: 270px;
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      background: #fcfdff;
+      touch-action: manipulation;
+    }
+
+    .hanzi {
+      font-size: clamp(2.6rem, 11vw, 4.2rem);
+      font-weight: 600;
+      line-height: 1.25;
+      margin: 0;
+    }
+
+    .back-section { display: none; margin-top: 12px; width: 100%; }
+    .card-box.flipped .back-section { display: block; }
+
+    .pinyin {
+      font-size: 1.4rem;
+      color: var(--primary);
+      font-weight: 500;
+      margin: 6px 0;
+    }
+
+    .meaning {
+      font-size: 1.18rem;
+      margin: 8px 0 18px;
+    }
+
+    .hint {
+      margin-top: 14px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .card-box.flipped .hint { display: none; }
+
+    .btn {
+      font: inherit;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-audio { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; padding: 10px 18px; }
+    .btn-sm { padding: 5px 9px; font-size: 0.82rem; }
+
+    .grade-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .grade-row .btn { padding: 12px 8px; font-size: 0.92rem; }
+    .btn-again { background: #fef2f2; border-color: #fecaca; color: var(--danger); }
+    .btn-hard  { background: #fffbeb; border-color: #fde68a; color: var(--warn); }
+    .btn-good  { background: #f0fdf4; border-color: #bbf7d0; color: var(--success); }
+
+    .audio-status {
+      min-height: 18px;
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .section {
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+    .section h3 { margin: 0 0 8px; font-size: 1rem; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    @media (min-width: 600px) {
+      .form-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      resize: vertical;
+      margin-bottom: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+    }
+
+    .msg {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .msg.show {
+      display: block;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+    }
+
+    .msg.err {
+      background: #fef2f2;
+      color: #991b1b;
+      border-color: #fecaca;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-new { background: #e5e7eb; color: #374151; }
+    .badge-learning { background: #fef3c7; color: #92400e; }
+    .badge-mastered { background: #dcfce7; color: #166534; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Flashcard Tiếng Trung</h1>
+      <div class="stats">
+        <span id="statTotal">Tổng: 0</span>
+        <span id="statDue">Cần ôn: 0</span>
+        <span id="statMastered">Đã thuộc: 0</span>
+      </div>
+    </header>
+
+    <div class="sync-bar">
+      <span id="syncPill" class="sync-pill">Đang kết nối Google Sheet...</span>
+      <button id="btnRefresh" type="button" class="btn btn-sm">↻ Tải lại</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="study">Học thẻ</button>
+      <button class="tab-btn" data-tab="add">Thêm thẻ</button>
+      <button class="tab-btn" data-tab="list">Danh sách</button>
+    </div>
+
+    <!-- TAB 1: HỌC -->
+    <div id="tab-study" class="panel active">
+      <div class="controls-row">
+        <select id="filterMode">
+          <option value="due">Cần ôn hôm nay</option>
+          <option value="all">Tất cả thẻ</option>
+          <option value="new">Chỉ thẻ chưa học</option>
+        </select>
+        <div style="display:flex; gap:6px;">
+          <select id="audioEngine" title="Nguồn phát âm">
+            <option value="google">Google Translate</option>
+            <option value="browser">Giọng máy (offline)</option>
+          </select>
+          <select id="audioSpeed" title="Tốc độ đọc">
+            <option value="1">1.0x</option>
+            <option value="0.75">0.75x</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="cardBox" class="card-box">
+        <p id="cardHanziFront" class="hanzi">—</p>
+        <div class="hint">Chạm vào thẻ để lật xem đáp án</div>
+
+        <div class="back-section">
+          <div id="cardPinyin" class="pinyin"></div>
+          <div id="cardMeaning" class="meaning"></div>
+          <button id="btnSpeak" type="button" class="btn btn-audio">🔊 Nghe phát âm</button>
+        </div>
+      </div>
+
+      <div id="gradeRow" class="grade-row">
+        <button id="btnAgain" type="button" class="btn btn-again">Quên</button>
+        <button id="btnHard" type="button" class="btn btn-hard">Ôn lại (1 ngày)</button>
+        <button id="btnGood" type="button" class="btn btn-good">Đã thuộc</button>
+      </div>
+
+      <div id="audioStatus" class="audio-status"></div>
+    </div>
+
+    <!-- TAB 2: THÊM THẺ -->
+    <div id="tab-add" class="panel">
+      <div class="section">
+        <h3>1. Thêm từng thẻ (lưu thẳng lên Google Sheet)</h3>
+        <div class="form-grid">
+          <input id="inHanzi" type="text" placeholder="Chữ Hán (vd: 你好)">
+          <input id="inPinyin" type="text" placeholder="Pinyin (vd: nǐ hǎo)">
+          <input id="inMeaning" type="text" placeholder="Nghĩa tiếng Việt (vd: Xin chào)">
+        </div>
+        <button id="btnAddOne" type="button" class="btn btn-primary">Thêm thẻ</button>
+      </div>
+
+      <div class="section">
+        <h3>2. Dán nhanh cả danh sách</h3>
+        <p style="margin:0 0 8px; font-size:0.86rem; color:var(--muted);">
+          Mỗi dòng 1 từ, ngăn cách bằng dấu <code>|</code>, dấu <code>;</code>, dấu <code>,</code> hoặc copy từ Excel/Sheets (Tab).
+        </p>
+        <textarea id="inBulk" placeholder="学习 | xuéxí | Học tập&#10;加油 | jiāyóu | Cố lên"></textarea>
+        <button id="btnAddBulk" type="button" class="btn btn-primary">Gửi danh sách lên Sheet</button>
+      </div>
+
+      <div class="section">
+        <h3>3. Tải file (.txt hoặc .csv UTF-8)</h3>
+        <input id="inFile" type="file" accept=".txt,.csv">
+      </div>
+
+      <div id="importMsg" class="msg"></div>
+    </div>
+
+    <!-- TAB 3: DANH SÁCH -->
+    <div id="tab-list" class="panel">
+      <p style="margin:0 0 12px; font-size:0.86rem; color:var(--muted);">
+        Bạn cũng có thể mở trực tiếp file Google Sheets để gõ thêm hoặc sửa chữ, rồi bấm <strong>↻ Tải lại</strong> ở trên cùng.
+      </p>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Chữ Hán</th>
+              <th>Pinyin</th>
+              <th>Nghĩa</th>
+              <th>Trạng thái</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="cardTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // >>> CHỈ CẦN SỬA ĐÚNG 1 DÒNG BÊN DƯỚI (dán link /exec từ Bước 2 vào giữa 2 dấu nháy) <<<
+    const API_URL = 'https://script.google.com/macros/s/AKfycbySLBPRswFLnWz5EZvfVK009N8ElsZ_dDyrkmcEwXtUoguu2ui4AUBHqI_DsmlZr-P-/exec';
+
+    const CACHE_KEY = 'zh_flashcards_sheet_cache_v1';
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    let cards = loadLocalCache();
+    let currentIndex = 0;
+    let isFlipped = false;
+    let currentAudio = null;
+    let playSeq = 0;
+
+    const syncPill = document.getElementById('syncPill');
+    const cardBox = document.getElementById('cardBox');
+    const cardHanziFront = document.getElementById('cardHanziFront');
+    const cardPinyin = document.getElementById('cardPinyin');
+    const cardMeaning = document.getElementById('cardMeaning');
+    const btnSpeak = document.getElementById('btnSpeak');
+    const gradeRow = document.getElementById('gradeRow');
+    const audioStatus = document.getElementById('audioStatus');
+    const filterMode = document.getElementById('filterMode');
+    const audioEngine = document.getElementById('audioEngine');
+    const audioSpeed = document.getElementById('audioSpeed');
+    const importMsg = document.getElementById('importMsg');
+
+    function isConfigured() {
+      return API_URL && API_URL.startsWith('https://') && !API_URL.includes('DAN_LINK');
+    }
+
+    function setSyncStatus(text, kind) {
+      syncPill.textContent = text;
+      syncPill.className = 'sync-pill' + (kind ? ' ' + kind : '');
+    }
+
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(cards));
+      } catch {}
+    }
+
+    async function syncFromSheet() {
+      if (!isConfigured()) {
+        setSyncStatus('Chưa dán link Google Apps Script vào dòng API_URL!', 'err');
+        renderStudy();
+        return;
+      }
+      setSyncStatus('Đang tải từ Google Sheet...', '');
+      try {
+        const sep = API_URL.includes('?') ? '&' : '?';
+        const res = await fetch(`${API_URL}${sep}t=${Date.now()}`, { method: 'GET' });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Lỗi đọc dữ liệu');
+        cards = Array.isArray(data.cards) ? data.cards : [];
+        saveLocalCache();
+        setSyncStatus('Đã đồng bộ ✓', 'ok');
+        renderStudy();
+        renderList();
+      } catch (err) {
+        setSyncStatus('Không kết nối được Sheet (đang dùng bản lưu tạm)', 'err');
+        renderStudy();
+        renderList();
+      }
+    }
+
+    async function apiPost(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Lỗi lưu dữ liệu');
+      return data;
+    }
+
+    function getQueue() {
+      const now = Date.now();
+      const mode = filterMode.value;
+      if (mode === 'new') return cards.filter(c => c.status === 'new');
+      if (mode === 'due') return cards.filter(c => (Number(c.nextReview) || 0) <= now);
+      return cards.slice();
+    }
+
+    function updateStats() {
+      const now = Date.now();
+      const dueCount = cards.filter(c => (Number(c.nextReview) || 0) <= now).length;
+      const masteredCount = cards.filter(c => c.status === 'mastered').length;
+      document.getElementById('statTotal').textContent = `Tổng: ${cards.length}`;
+      document.getElementById('statDue').textContent = `Cần ôn: ${dueCount}`;
+      document.getElementById('statMastered').textContent = `Đã thuộc: ${masteredCount}`;
+    }
+
+    function renderStudy() {
+      updateStats();
+      const queue = getQueue();
+      cardBox.classList.toggle('flipped', isFlipped);
+
+      if (queue.length === 0) {
+        cardHanziFront.textContent = cards.length === 0 ? 'Chưa có thẻ' : 'Xong hôm nay!';
+        cardPinyin.textContent = '';
+        cardMeaning.textContent = cards.length === 0
+          ? (isConfigured() ? 'Hãy thêm từ ở tab "Thêm thẻ" hoặc gõ trực tiếp vào Google Sheet.' : 'Bạn cần dán link /exec vào dòng API_URL trong file index.html.')
+          : 'Không còn thẻ nào cần ôn. Chọn "Tất cả thẻ" nếu muốn xem lại.';
+        cardBox.classList.add('flipped');
+        btnSpeak.style.display = 'none';
+        gradeRow.style.visibility = 'hidden';
+        return;
+      }
+
+      btnSpeak.style.display = 'inline-block';
+      gradeRow.style.visibility = 'visible';
+
+      if (currentIndex >= queue.length) currentIndex = 0;
+      const card = queue[currentIndex];
+      cardHanziFront.textContent = card.hanzi;
+      cardPinyin.textContent = card.pinyin || '(chưa có phiên âm)';
+      cardMeaning.textContent = card.meaning || '(chưa có nghĩa)';
+    }
+
+    function renderList() {
+      const tbody = document.getElementById('cardTableBody');
+      tbody.innerHTML = '';
+      if (cards.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 5;
+        td.style.color = '#6b7280';
+        td.textContent = 'Chưa có thẻ nào.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      const labels = { new: 'Chưa học', learning: 'Đang ôn', mastered: 'Đã thuộc' };
+      cards.forEach(card => {
+        const tr = document.createElement('tr');
+
+        const tdH = document.createElement('td');
+        tdH.style.fontWeight = '600';
+        tdH.style.fontSize = '1.08rem';
+        tdH.textContent = card.hanzi;
+
+        const tdP = document.createElement('td');
+        tdP.textContent = card.pinyin;
+
+        const tdM = document.createElement('td');
+        tdM.textContent = card.meaning;
+
+        const tdS = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = `badge badge-${card.status}`;
+        badge.textContent = labels[card.status] || 'Chưa học';
+        tdS.appendChild(badge);
+
+        const tdA = document.createElement('td');
+        tdA.style.whiteSpace = 'nowrap';
+
+        const btnListen = document.createElement('button');
+        btnListen.className = 'btn btn-sm';
+        btnListen.textContent = '🔊';
+        btnListen.onclick = () => speak(card.hanzi);
+
+        const btnDel = document.createElement('button');
+        btnDel.className = 'btn btn-sm';
+        btnDel.style.marginLeft = '4px';
+        btnDel.style.color = '#dc2626';
+        btnDel.textContent = 'Xóa';
+        btnDel.onclick = async () => {
+          if (!confirm(`Xóa thẻ "${card.hanzi}" khỏi Google Sheet?`)) return;
+          btnDel.disabled = true;
+          setSyncStatus('Đang xóa trên Sheet...', '');
+          try {
+            await apiPost({ action: 'delete', id: card.id });
+            cards = cards.filter(c => c.id !== card.id);
+            saveLocalCache();
+            isFlipped = false;
+            setSyncStatus('Đã xóa ✓', 'ok');
+            renderStudy();
+            renderList();
+          } catch {
+            btnDel.disabled = false;
+            setSyncStatus('Xóa thất bại, kiểm tra mạng.', 'err');
+          }
+        };
+
+        tdA.append(btnListen, btnDel);
+        tr.append(tdH, tdP, tdM, tdS, tdA);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function speakBrowser(text, speed) {
+      if (!('speechSynthesis' in window)) {
+        audioStatus.textContent = 'Trình duyệt này không hỗ trợ đọc văn bản.';
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'zh-CN';
+      utter.rate = speed;
+      const voices = window.speechSynthesis.getVoices();
+      const zh = voices.find(v => v.lang.toLowerCase().includes('zh-cn'))
+              || voices.find(v => v.lang.toLowerCase().startsWith('zh'));
+      if (zh) utter.voice = zh;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function speak(text, event) {
+      if (event) event.stopPropagation();
+      if (!text) return;
+
+      const mySeq = ++playSeq;
+      const speed = parseFloat(audioSpeed.value) || 1;
+      audioStatus.textContent = '';
+
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+      if (audioEngine.value === 'browser' || text.length > 180) {
+        speakBrowser(text, speed);
+        return;
+      }
+
+      const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-CN&client=tw-ob&q=${encodeURIComponent(text)}`;
+      const audio = new Audio(url);
+      audio.playbackRate = speed;
+      currentAudio = audio;
+
+      let fellBack = false;
+      const fallback = () => {
+        if (fellBack || mySeq !== playSeq) return;
+        fellBack = true;
+        audioStatus.textContent = 'Không gọi được Google Translate, đang dùng giọng máy.';
+        speakBrowser(text, speed);
+      };
+
+      audio.addEventListener('error', fallback, { once: true });
+      audio.play().catch(err => {
+        if (err && err.name === 'AbortError') return;
+        fallback();
+      });
+    }
+
+    async function gradeCurrent(type) {
+      const queue = getQueue();
+      if (queue.length === 0) return;
+      const card = queue[currentIndex];
+      const now = Date.now();
+
+      if (type === 'again') {
+        card.status = 'learning';
+        card.intervalDays = 0;
+        card.nextReview = now;
+        currentIndex = (currentIndex + 1) % queue.length;
+      } else if (type === 'hard') {
+        card.status = 'learning';
+        card.intervalDays = 1;
+        card.nextReview = now + DAY_MS;
+        if (filterMode.value === 'all') currentIndex = (currentIndex + 1) % queue.length;
+      } else if (type === 'good') {
+        card.status = 'mastered';
+        card.intervalDays = card.intervalDays === 0 ? 3 : Math.min(60, Math.round(card.intervalDays * 2));
+        card.nextReview = now + card.intervalDays * DAY_MS;
+        if (filterMode.value === 'all') currentIndex = (currentIndex + 1) % queue.length;
+      }
+
+      isFlipped = false;
+      saveLocalCache();
+      renderStudy();
+      renderList();
+
+      if (!isConfigured()) return;
+      setSyncStatus('Đang lưu lên Sheet...', '');
+      try {
+        await apiPost({
+          action: 'grade',
+          id: card.id,
+          status: card.status,
+          intervalDays: card.intervalDays,
+          nextReview: card.nextReview
+        });
+        setSyncStatus('Đã lưu tiến độ ✓', 'ok');
+      } catch {
+        setSyncStatus('Chưa lưu được lên Sheet (kiểm tra mạng rồi bấm Tải lại)', 'err');
+      }
+    }
+
+    function showMsg(text, isErr = false) {
+      importMsg.textContent = text;
+      importMsg.className = 'msg show' + (isErr ? ' err' : '');
+    }
+
+    function parseCsvLine(line) {
+      const out = [];
+      let cur = '', inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+          if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+          else if (ch === '"') inQuotes = false;
+          else cur += ch;
+        } else {
+          if (ch === '"') inQuotes = true;
+          else if (ch === ',') { out.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    }
+
+    function parseTextList(rawText) {
+      const lines = rawText.replace(/^\uFEFF/, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const out = [];
+      lines.forEach((line, idx) => {
+        let cols;
+        if (line.includes('\t')) cols = line.split('\t').map(s => s.trim());
+        else if (line.includes('|')) cols = line.split('|').map(s => s.trim());
+        else if (line.includes(';')) cols = line.split(';').map(s => s.trim());
+        else cols = parseCsvLine(line);
+
+        if (cols.length < 2) return;
+        if (idx === 0 && ['hanzi', 'chữ hán', 'chu han', 'chinese'].includes(cols[0].toLowerCase())) return;
+        if (cols.length === 2) out.push({ hanzi: cols[0], pinyin: '', meaning: cols[1] });
+        else out.push({ hanzi: cols[0], pinyin: cols[1], meaning: cols.slice(2).join(', ') });
+      });
+      return out;
+    }
+
+    async function sendBatch(items, triggerBtn, onSuccess) {
+      if (!isConfigured()) {
+        showMsg('Chưa dán link Google Apps Script vào biến API_URL!', true);
+        return;
+      }
+      if (items.length === 0) {
+        showMsg('Không có thẻ hợp lệ để thêm.', true);
+        return;
+      }
+      if (triggerBtn) triggerBtn.disabled = true;
+      setSyncStatus('Đang thêm thẻ lên Sheet...', '');
+      try {
+        const data = await apiPost({ action: 'add', items });
+        cards = Array.isArray(data.cards) ? data.cards : cards;
+        saveLocalCache();
+        setSyncStatus('Đã đồng bộ ✓', 'ok');
+        renderStudy();
+        renderList();
+        showMsg(`Đã thêm ${data.added} thẻ lên Google Sheet` + (data.skipped ? ` (bỏ qua ${data.skipped} thẻ trùng).` : '.'));
+        if (onSuccess) onSuccess();
+      } catch {
+        setSyncStatus('Lưu thẻ thất bại', 'err');
+        showMsg('Không gửi được lên Google Sheet. Hãy kiểm tra mạng và quyền truy cập Apps Script.', true);
+      } finally {
+        if (triggerBtn) triggerBtn.disabled = false;
+      }
+    }
+
+    // Events
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'list') renderList();
+        if (btn.dataset.tab === 'study') renderStudy();
+      });
+    });
+
+    document.getElementById('btnRefresh').addEventListener('click', syncFromSheet);
+
+    cardBox.addEventListener('click', () => {
+      if (getQueue().length === 0) return;
+      isFlipped = !isFlipped;
+      cardBox.classList.toggle('flipped', isFlipped);
+    });
+
+    btnSpeak.addEventListener('click', e => {
+      const q = getQueue();
+      if (q[currentIndex]) speak(q[currentIndex].hanzi, e);
+    });
+
+    document.getElementById('btnAgain').addEventListener('click', () => gradeCurrent('again'));
+    document.getElementById('btnHard').addEventListener('click', () => gradeCurrent('hard'));
+    document.getElementById('btnGood').addEventListener('click', () => gradeCurrent('good'));
+
+    filterMode.addEventListener('change', () => {
+      currentIndex = 0;
+      isFlipped = false;
+      renderStudy();
+    });
+
+    document.getElementById('btnAddOne').addEventListener('click', function () {
+      const hanzi = document.getElementById('inHanzi').value.trim();
+      const pinyin = document.getElementById('inPinyin').value.trim();
+      const meaning = document.getElementById('inMeaning').value.trim();
+      if (!hanzi) return showMsg('Bạn cần nhập chữ Hán.', true);
+      sendBatch([{ hanzi, pinyin, meaning }], this, () => {
+        document.getElementById('inHanzi').value = '';
+        document.getElementById('inPinyin').value = '';
+        document.getElementById('inMeaning').value = '';
+      });
+    });
+
+    document.getElementById('btnAddBulk').addEventListener('click', function () {
+      const items = parseTextList(document.getElementById('inBulk').value);
+      sendBatch(items, this, () => {
+        document.getElementById('inBulk').value = '';
+      });
+    });
+
+    document.getElementById('inFile').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const items = parseTextList(String(ev.target.result || ''));
+        sendBatch(items, null);
+        e.target.value = '';
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    document.addEventListener('keydown', e => {
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (['input', 'textarea', 'select'].includes(tag)) return;
+      if (!document.getElementById('tab-study').classList.contains('active')) return;
+      const q = getQueue();
+      if (q.length === 0) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        isFlipped = !isFlipped;
+        cardBox.classList.toggle('flipped', isFlipped);
+      } else if (e.key.toLowerCase() === 'r') speak(q[currentIndex].hanzi);
+      else if (e.key === '1') gradeCurrent('again');
+      else if (e.key === '2') gradeCurrent('hard');
+      else if (e.key === '3') gradeCurrent('good');
+    });
+
+    if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+    renderStudy();
+    syncFromSheet();
+  </script>
+</body>
+</html>
