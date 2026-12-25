@@ -15,8 +15,6 @@
       --primary: #2563eb;
       --primary-hover: #1d4ed8;
       --danger: #dc2626;
-      --warn: #d97706;
-      --success: #16a34a;
       --radius: 14px;
     }
 
@@ -147,6 +145,26 @@
       user-select: none;
       background: #fcfdff;
       touch-action: manipulation;
+      position: relative;
+    }
+
+    .card-tag-pill {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+
+    .card-tag-pill.empty {
+      background: #f3f4f6;
+      color: #6b7280;
+      border-color: #e5e7eb;
     }
 
     .hanzi {
@@ -220,21 +238,51 @@
       min-width: 64px;
     }
 
-    .grade-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-top: 10px;
+    .tag-assign-box {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
     }
 
-    .grade-row .btn { padding: 12px 8px; font-size: 0.92rem; }
-    .btn-again { background: #fef2f2; border-color: #fecaca; color: var(--danger); }
-    .btn-hard  { background: #fffbeb; border-color: #fde68a; color: var(--warn); }
-    .btn-good  { background: #f0fdf4; border-color: #bbf7d0; color: var(--success); }
+    .tag-assign-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .tag-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    @media (max-width: 420px) {
+      .tag-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .tag-btn {
+      padding: 8px 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .tag-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
 
     .audio-status {
       min-height: 18px;
-      margin-top: 8px;
+      margin-top: 10px;
       font-size: 0.82rem;
       color: var(--muted);
       text-align: center;
@@ -264,7 +312,7 @@
     }
 
     @media (min-width: 600px) {
-      .form-grid { grid-template-columns: repeat(3, 1fr); }
+      .form-grid { grid-template-columns: 1fr 1fr 1fr 1fr; }
     }
 
     textarea {
@@ -302,21 +350,8 @@
       text-align: left;
       padding: 8px 6px;
       border-bottom: 1px solid var(--border);
-      vertical-align: top;
+      vertical-align: middle;
     }
-
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .badge-new { background: #e5e7eb; color: #374151; }
-    .badge-learning { background: #fef3c7; color: #92400e; }
-    .badge-mastered { background: #dcfce7; color: #166534; }
   </style>
 </head>
 <body>
@@ -325,8 +360,7 @@
       <h1>Flashcard Tiếng Trung</h1>
       <div class="stats">
         <span id="statTotal">Tổng: 0</span>
-        <span id="statDue">Cần ôn: 0</span>
-        <span id="statMastered">Đã thuộc: 0</span>
+        <span id="statFiltered">Đang học: 0</span>
       </div>
     </header>
 
@@ -345,12 +379,8 @@
     <div id="tab-study" class="panel active">
       <div class="controls-row">
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-          <select id="filterMode">
-            <option value="due">Cần ôn hôm nay</option>
-            <option value="all">Tất cả thẻ</option>
-            <option value="new">Chỉ thẻ chưa học</option>
-          </select>
-          <button id="btnShuffle" type="button" class="btn btn-sm" title="Xáo trộn thứ tự thẻ">🔀 Trộn thẻ</button>
+          <select id="filterTag" title="Chọn tag để học"></select>
+          <button id="btnShuffle" type="button" class="btn btn-sm" title="Trộn ngẫu nhiên các thẻ đang hiển thị">🔀 Trộn thẻ</button>
         </div>
         <div style="display:flex; gap:6px;">
           <select id="audioEngine" title="Nguồn phát âm">
@@ -365,6 +395,7 @@
       </div>
 
       <div id="cardBox" class="card-box">
+        <span id="cardTagPill" class="card-tag-pill empty">Chưa gắn tag</span>
         <p id="cardHanziFront" class="hanzi">—</p>
         <div class="hint">Chạm vào thẻ để lật xem đáp án</div>
 
@@ -381,15 +412,14 @@
         <button id="btnNext" type="button" class="btn">Sau →</button>
       </div>
 
-      <div id="gradeRow" class="grade-row">
-        <button id="btnAgain" type="button" class="btn btn-again">Quên</button>
-        <button id="btnHard" type="button" class="btn btn-hard">Ôn lại (1 ngày)</button>
-        <button id="btnGood" type="button" class="btn btn-good">Đã thuộc</button>
+      <div id="tagAssignBox" class="tag-assign-box">
+        <div class="tag-assign-label">Gắn tag cho thẻ này (chạm lại để bỏ tag):</div>
+        <div id="tagGrid" class="tag-grid"></div>
       </div>
 
       <div id="audioStatus" class="audio-status"></div>
       <div class="shortcut-note">
-        Máy tính: ← / → (chuyển thẻ) · Space (lật) · R (nghe) · 1 / 2 / 3 (đánh giá)
+        Máy tính: ← / → (chuyển thẻ) · Space (lật) · R (nghe)
       </div>
     </div>
 
@@ -400,7 +430,8 @@
         <div class="form-grid">
           <input id="inHanzi" type="text" placeholder="Chữ Hán (vd: 你好)">
           <input id="inPinyin" type="text" placeholder="Pinyin (vd: nǐ hǎo)">
-          <input id="inMeaning" type="text" placeholder="Nghĩa tiếng Việt (vd: Xin chào)">
+          <input id="inMeaning" type="text" placeholder="Nghĩa tiếng Việt">
+          <select id="inTag"></select>
         </div>
         <button id="btnAddOne" type="button" class="btn btn-primary">Thêm thẻ</button>
       </div>
@@ -408,8 +439,12 @@
       <div class="section">
         <h3>2. Dán nhanh cả danh sách</h3>
         <p style="margin:0 0 8px; font-size:0.86rem; color:var(--muted);">
-          Mỗi dòng 1 từ, ngăn cách bằng dấu <code>|</code>, dấu <code>;</code>, dấu <code>,</code> hoặc copy từ Excel/Sheets (Tab).
+          Mỗi dòng 1 từ, ngăn cách bằng dấu <code>|</code>, <code>;</code>, <code>,</code> hoặc Tab.
+          Chọn sẵn tag cho cả danh sách bên dưới (có thể để Chưa gắn tag):
         </p>
+        <div style="margin-bottom:8px;">
+          <select id="inBulkTag"></select>
+        </div>
         <textarea id="inBulk" placeholder="学习 | xuéxí | Học tập
 加油 | jiāyóu | Cố lên"></textarea>
         <button id="btnAddBulk" type="button" class="btn btn-primary">Gửi danh sách lên Sheet</button>
@@ -426,7 +461,7 @@
     <!-- TAB 3: DANH SÁCH -->
     <div id="tab-list" class="panel">
       <p style="margin:0 0 12px; font-size:0.86rem; color:var(--muted);">
-        Bạn cũng có thể mở trực tiếp file Google Sheets để gõ thêm hoặc sửa chữ, rồi bấm <strong>↻ Tải lại</strong> ở trên cùng.
+        Đổi tag trực tiếp ở bảng dưới hoặc mở Google Sheets để sửa cột D (<code>Tag</code>), rồi bấm <strong>↻ Tải lại</strong>.
       </p>
       <div style="overflow-x:auto;">
         <table>
@@ -435,7 +470,7 @@
               <th>Chữ Hán</th>
               <th>Pinyin</th>
               <th>Nghĩa</th>
-              <th>Trạng thái</th>
+              <th>Tag</th>
               <th></th>
             </tr>
           </thead>
@@ -449,10 +484,13 @@
     // >>> DÁN LẠI LINK /exec CŨ VÀO GIỮA 2 DẤU NHÁY ĐƠN BÊN DƯỚI <<<
     const API_URL = 'https://script.google.com/macros/s/AKfycbySLBPRswFLnWz5EZvfVK009N8ElsZ_dDyrkmcEwXtUoguu2ui4AUBHqI_DsmlZr-P-/exec';
 
-    const CACHE_KEY = 'zh_flashcards_sheet_cache_v1';
-    const DAY_MS = 24 * 60 * 60 * 1000;
+    // >>> BẠN CÓ THỂ ĐỔI TÊN 6 TAG NÀY THEO Ý THÍCH <<<
+    const TAGS = ['Tag A', 'Tag B', 'Tag C', 'D', 'E', 'G'];
+
+    const CACHE_KEY = 'zh_flashcards_tags_cache_v1';
 
     let cards = loadLocalCache();
+    let currentQueueIds = [];
     let currentIndex = 0;
     let isFlipped = false;
     let currentAudio = null;
@@ -460,18 +498,67 @@
 
     const syncPill = document.getElementById('syncPill');
     const cardBox = document.getElementById('cardBox');
+    const cardTagPill = document.getElementById('cardTagPill');
     const cardHanziFront = document.getElementById('cardHanziFront');
     const cardPinyin = document.getElementById('cardPinyin');
     const cardMeaning = document.getElementById('cardMeaning');
     const btnSpeak = document.getElementById('btnSpeak');
     const navRow = document.getElementById('navRow');
     const cardCounter = document.getElementById('cardCounter');
-    const gradeRow = document.getElementById('gradeRow');
+    const tagAssignBox = document.getElementById('tagAssignBox');
+    const tagGrid = document.getElementById('tagGrid');
     const audioStatus = document.getElementById('audioStatus');
-    const filterMode = document.getElementById('filterMode');
+    const filterTag = document.getElementById('filterTag');
+    const inTag = document.getElementById('inTag');
+    const inBulkTag = document.getElementById('inBulkTag');
     const audioEngine = document.getElementById('audioEngine');
     const audioSpeed = document.getElementById('audioSpeed');
     const importMsg = document.getElementById('importMsg');
+
+    function initTagSelects() {
+      filterTag.innerHTML = '';
+      const optAll = document.createElement('option');
+      optAll.value = '__ALL__';
+      optAll.textContent = 'Tất cả thẻ';
+      filterTag.appendChild(optAll);
+
+      const optUntagged = document.createElement('option');
+      optUntagged.value = '__UNTAGGED__';
+      optUntagged.textContent = 'Chưa gắn tag';
+      filterTag.appendChild(optUntagged);
+
+      TAGS.forEach(t => {
+        const o = document.createElement('option');
+        o.value = t;
+        o.textContent = `Tag: ${t}`;
+        filterTag.appendChild(o);
+      });
+
+      [inTag, inBulkTag].forEach(sel => {
+        sel.innerHTML = '';
+        const none = document.createElement('option');
+        none.value = '';
+        none.textContent = 'Chưa gắn tag';
+        sel.appendChild(none);
+        TAGS.forEach(t => {
+          const o = document.createElement('option');
+          o.value = t;
+          o.textContent = t;
+          sel.appendChild(o);
+        });
+      });
+
+      tagGrid.innerHTML = '';
+      TAGS.forEach(t => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tag-btn';
+        btn.dataset.tag = t;
+        btn.textContent = t;
+        btn.addEventListener('click', () => assignTagToCurrent(t));
+        tagGrid.appendChild(btn);
+      });
+    }
 
     function isConfigured() {
       return API_URL && API_URL.startsWith('https://') && !API_URL.includes('DAN_LINK');
@@ -498,6 +585,31 @@
       } catch {}
     }
 
+    function rebuildQueue(keepOrder = false) {
+      const mode = filterTag.value;
+      const filtered = cards.filter(c => {
+        const t = (c.tag || '').trim();
+        if (mode === '__ALL__') return true;
+        if (mode === '__UNTAGGED__') return !t;
+        return t === mode;
+      });
+      const validIds = new Set(filtered.map(c => c.id));
+      if (keepOrder && currentQueueIds.length > 0) {
+        const kept = currentQueueIds.filter(id => validIds.has(id));
+        const keptSet = new Set(kept);
+        const added = filtered.map(c => c.id).filter(id => !keptSet.has(id));
+        currentQueueIds = kept.concat(added);
+      } else {
+        currentQueueIds = filtered.map(c => c.id);
+      }
+      if (currentIndex >= currentQueueIds.length) currentIndex = 0;
+    }
+
+    function getQueue() {
+      const byId = new Map(cards.map(c => [c.id, c]));
+      return currentQueueIds.map(id => byId.get(id)).filter(Boolean);
+    }
+
     async function syncFromSheet() {
       if (!isConfigured()) {
         setSyncStatus('Chưa dán link Google Apps Script vào dòng API_URL!', 'err');
@@ -512,11 +624,13 @@
         if (!data.ok) throw new Error(data.error || 'Lỗi đọc dữ liệu');
         cards = Array.isArray(data.cards) ? data.cards : [];
         saveLocalCache();
+        rebuildQueue(true);
         setSyncStatus('Đã đồng bộ ✓', 'ok');
         renderStudy();
         renderList();
-      } catch (err) {
+      } catch {
         setSyncStatus('Không kết nối được Sheet (đang dùng bản lưu tạm)', 'err');
+        rebuildQueue(true);
         renderStudy();
         renderList();
       }
@@ -533,21 +647,9 @@
       return data;
     }
 
-    function getQueue() {
-      const now = Date.now();
-      const mode = filterMode.value;
-      if (mode === 'new') return cards.filter(c => c.status === 'new');
-      if (mode === 'due') return cards.filter(c => (Number(c.nextReview) || 0) <= now);
-      return cards.slice();
-    }
-
-    function updateStats() {
-      const now = Date.now();
-      const dueCount = cards.filter(c => (Number(c.nextReview) || 0) <= now).length;
-      const masteredCount = cards.filter(c => c.status === 'mastered').length;
+    function updateStats(queueLen) {
       document.getElementById('statTotal').textContent = `Tổng: ${cards.length}`;
-      document.getElementById('statDue').textContent = `Cần ôn: ${dueCount}`;
-      document.getElementById('statMastered').textContent = `Đã thuộc: ${masteredCount}`;
+      document.getElementById('statFiltered').textContent = `Đang học: ${queueLen}`;
     }
 
     function stopAudio() {
@@ -560,34 +662,75 @@
     }
 
     function renderStudy() {
-      updateStats();
       const queue = getQueue();
+      updateStats(queue.length);
       cardBox.classList.toggle('flipped', isFlipped);
 
       if (queue.length === 0) {
-        cardHanziFront.textContent = cards.length === 0 ? 'Chưa có thẻ' : 'Xong hôm nay!';
+        cardHanziFront.textContent = cards.length === 0 ? 'Chưa có thẻ' : 'Chưa có từ ở tag này';
         cardPinyin.textContent = '';
         cardMeaning.textContent = cards.length === 0
-          ? (isConfigured() ? 'Hãy thêm từ ở tab "Thêm thẻ" hoặc gõ trực tiếp vào Google Sheet.' : 'Bạn cần dán link /exec vào dòng API_URL trong file index.html.')
-          : 'Không còn thẻ nào cần ôn. Chọn "Tất cả thẻ" nếu muốn xem lại.';
+          ? 'Hãy thêm từ ở tab "Thêm thẻ" hoặc gõ trực tiếp vào Google Sheet.'
+          : 'Chọn tag khác ở trên hoặc gắn tag này cho từ vựng khi học.';
+        cardTagPill.style.display = 'none';
         cardBox.classList.add('flipped');
         btnSpeak.style.display = 'none';
         navRow.style.visibility = 'hidden';
-        gradeRow.style.visibility = 'hidden';
+        tagAssignBox.style.visibility = 'hidden';
         cardCounter.textContent = '0 / 0';
         return;
       }
 
+      cardTagPill.style.display = 'inline-block';
       btnSpeak.style.display = 'inline-block';
       navRow.style.visibility = 'visible';
-      gradeRow.style.visibility = 'visible';
+      tagAssignBox.style.visibility = 'visible';
 
       if (currentIndex >= queue.length) currentIndex = 0;
       const card = queue[currentIndex];
+      const tagText = (card.tag || '').trim();
+
       cardHanziFront.textContent = card.hanzi;
       cardPinyin.textContent = card.pinyin || '(chưa có phiên âm)';
       cardMeaning.textContent = card.meaning || '(chưa có nghĩa)';
       cardCounter.textContent = `${currentIndex + 1} / ${queue.length}`;
+
+      if (tagText) {
+        cardTagPill.textContent = tagText;
+        cardTagPill.classList.remove('empty');
+      } else {
+        cardTagPill.textContent = 'Chưa gắn tag';
+        cardTagPill.classList.add('empty');
+      }
+
+      tagGrid.querySelectorAll('.tag-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tag === tagText);
+      });
+    }
+
+    async function saveCardTag(card, newTag) {
+      card.tag = newTag;
+      saveLocalCache();
+      rebuildQueue(true);
+      renderStudy();
+      renderList();
+
+      if (!isConfigured()) return;
+      setSyncStatus('Đang lưu tag lên Sheet...', '');
+      try {
+        await apiPost({ action: 'setTag', id: card.id, tag: newTag });
+        setSyncStatus('Đã lưu tag ✓', 'ok');
+      } catch {
+        setSyncStatus('Chưa lưu được tag (kiểm tra mạng rồi bấm Tải lại)', 'err');
+      }
+    }
+
+    function assignTagToCurrent(tagName) {
+      const queue = getQueue();
+      if (queue.length === 0) return;
+      const card = queue[currentIndex];
+      const newTag = (card.tag || '').trim() === tagName ? '' : tagName;
+      saveCardTag(card, newTag);
     }
 
     function goPrev() {
@@ -624,7 +767,6 @@
         return;
       }
 
-      const labels = { new: 'Chưa học', learning: 'Đang ôn', mastered: 'Đã thuộc' };
       cards.forEach(card => {
         const tr = document.createElement('tr');
 
@@ -639,11 +781,29 @@
         const tdM = document.createElement('td');
         tdM.textContent = card.meaning;
 
-        const tdS = document.createElement('td');
-        const badge = document.createElement('span');
-        badge.className = `badge badge-${card.status}`;
-        badge.textContent = labels[card.status] || 'Chưa học';
-        tdS.appendChild(badge);
+        const tdT = document.createElement('td');
+        const sel = document.createElement('select');
+        sel.style.padding = '4px 6px';
+        sel.style.fontSize = '0.84rem';
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = '—';
+        sel.appendChild(emptyOpt);
+        TAGS.forEach(t => {
+          const o = document.createElement('option');
+          o.value = t;
+          o.textContent = t;
+          sel.appendChild(o);
+        });
+        if (card.tag && !TAGS.includes(card.tag)) {
+          const extra = document.createElement('option');
+          extra.value = card.tag;
+          extra.textContent = card.tag;
+          sel.appendChild(extra);
+        }
+        sel.value = card.tag || '';
+        sel.onchange = () => saveCardTag(card, sel.value);
+        tdT.appendChild(sel);
 
         const tdA = document.createElement('td');
         tdA.style.whiteSpace = 'nowrap';
@@ -666,6 +826,7 @@
             await apiPost({ action: 'delete', id: card.id });
             cards = cards.filter(c => c.id !== card.id);
             saveLocalCache();
+            rebuildQueue(true);
             isFlipped = false;
             setSyncStatus('Đã xóa ✓', 'ok');
             renderStudy();
@@ -677,7 +838,7 @@
         };
 
         tdA.append(btnListen, btnDel);
-        tr.append(tdH, tdP, tdM, tdS, tdA);
+        tr.append(tdH, tdP, tdM, tdT, tdA);
         tbody.appendChild(tr);
       });
     }
@@ -732,52 +893,6 @@
       });
     }
 
-    async function gradeCurrent(type) {
-      const queue = getQueue();
-      if (queue.length === 0) return;
-      stopAudio();
-      audioStatus.textContent = '';
-      const card = queue[currentIndex];
-      const now = Date.now();
-
-      if (type === 'again') {
-        card.status = 'learning';
-        card.intervalDays = 0;
-        card.nextReview = now;
-        currentIndex = (currentIndex + 1) % queue.length;
-      } else if (type === 'hard') {
-        card.status = 'learning';
-        card.intervalDays = 1;
-        card.nextReview = now + DAY_MS;
-        if (filterMode.value === 'all') currentIndex = (currentIndex + 1) % queue.length;
-      } else if (type === 'good') {
-        card.status = 'mastered';
-        card.intervalDays = card.intervalDays === 0 ? 3 : Math.min(60, Math.round(card.intervalDays * 2));
-        card.nextReview = now + card.intervalDays * DAY_MS;
-        if (filterMode.value === 'all') currentIndex = (currentIndex + 1) % queue.length;
-      }
-
-      isFlipped = false;
-      saveLocalCache();
-      renderStudy();
-      renderList();
-
-      if (!isConfigured()) return;
-      setSyncStatus('Đang lưu lên Sheet...', '');
-      try {
-        await apiPost({
-          action: 'grade',
-          id: card.id,
-          status: card.status,
-          intervalDays: card.intervalDays,
-          nextReview: card.nextReview
-        });
-        setSyncStatus('Đã lưu tiến độ ✓', 'ok');
-      } catch {
-        setSyncStatus('Chưa lưu được lên Sheet (kiểm tra mạng rồi bấm Tải lại)', 'err');
-      }
-    }
-
     function showMsg(text, isErr = false) {
       importMsg.textContent = text;
       importMsg.className = 'msg show' + (isErr ? ' err' : '');
@@ -802,7 +917,7 @@
       return out;
     }
 
-    function parseTextList(rawText) {
+    function parseTextList(rawText, defaultTag) {
       const lines = rawText.replace(/^\uFEFF/, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const out = [];
       lines.forEach((line, idx) => {
@@ -814,8 +929,8 @@
 
         if (cols.length < 2) return;
         if (idx === 0 && ['hanzi', 'chữ hán', 'chu han', 'chinese'].includes(cols[0].toLowerCase())) return;
-        if (cols.length === 2) out.push({ hanzi: cols[0], pinyin: '', meaning: cols[1] });
-        else out.push({ hanzi: cols[0], pinyin: cols[1], meaning: cols.slice(2).join(', ') });
+        if (cols.length === 2) out.push({ hanzi: cols[0], pinyin: '', meaning: cols[1], tag: defaultTag });
+        else out.push({ hanzi: cols[0], pinyin: cols[1], meaning: cols.slice(2).join(', '), tag: defaultTag });
       });
       return out;
     }
@@ -835,6 +950,7 @@
         const data = await apiPost({ action: 'add', items });
         cards = Array.isArray(data.cards) ? data.cards : cards;
         saveLocalCache();
+        rebuildQueue(true);
         setSyncStatus('Đã đồng bộ ✓', 'ok');
         renderStudy();
         renderList();
@@ -862,17 +978,26 @@
 
     document.getElementById('btnRefresh').addEventListener('click', syncFromSheet);
 
-    document.getElementById('btnShuffle').addEventListener('click', () => {
-      if (cards.length < 2) return;
+    filterTag.addEventListener('change', () => {
       stopAudio();
-      for (let i = cards.length - 1; i > 0; i--) {
+      audioStatus.textContent = '';
+      currentIndex = 0;
+      isFlipped = false;
+      rebuildQueue(false);
+      renderStudy();
+    });
+
+    document.getElementById('btnShuffle').addEventListener('click', () => {
+      if (currentQueueIds.length < 2) return;
+      stopAudio();
+      for (let i = currentQueueIds.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        [cards[i], cards[j]] = [cards[j], cards[i]];
+        [currentQueueIds[i], currentQueueIds[j]] = [currentQueueIds[j], currentQueueIds[i]];
       }
       currentIndex = 0;
       isFlipped = false;
       renderStudy();
-      audioStatus.textContent = 'Đã trộn thứ tự thẻ ngẫu nhiên.';
+      audioStatus.textContent = `Đã trộn ${currentQueueIds.length} thẻ đang chọn.`;
     });
 
     cardBox.addEventListener('click', () => {
@@ -889,24 +1014,13 @@
     document.getElementById('btnPrev').addEventListener('click', goPrev);
     document.getElementById('btnNext').addEventListener('click', goNext);
 
-    document.getElementById('btnAgain').addEventListener('click', () => gradeCurrent('again'));
-    document.getElementById('btnHard').addEventListener('click', () => gradeCurrent('hard'));
-    document.getElementById('btnGood').addEventListener('click', () => gradeCurrent('good'));
-
-    filterMode.addEventListener('change', () => {
-      stopAudio();
-      audioStatus.textContent = '';
-      currentIndex = 0;
-      isFlipped = false;
-      renderStudy();
-    });
-
     document.getElementById('btnAddOne').addEventListener('click', function () {
       const hanzi = document.getElementById('inHanzi').value.trim();
       const pinyin = document.getElementById('inPinyin').value.trim();
       const meaning = document.getElementById('inMeaning').value.trim();
+      const tag = inTag.value;
       if (!hanzi) return showMsg('Bạn cần nhập chữ Hán.', true);
-      sendBatch([{ hanzi, pinyin, meaning }], this, () => {
+      sendBatch([{ hanzi, pinyin, meaning, tag }], this, () => {
         document.getElementById('inHanzi').value = '';
         document.getElementById('inPinyin').value = '';
         document.getElementById('inMeaning').value = '';
@@ -914,7 +1028,7 @@
     });
 
     document.getElementById('btnAddBulk').addEventListener('click', function () {
-      const items = parseTextList(document.getElementById('inBulk').value);
+      const items = parseTextList(document.getElementById('inBulk').value, inBulkTag.value);
       sendBatch(items, this, () => {
         document.getElementById('inBulk').value = '';
       });
@@ -925,7 +1039,7 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = ev => {
-        const items = parseTextList(String(ev.target.result || ''));
+        const items = parseTextList(String(ev.target.result || ''), inBulkTag.value);
         sendBatch(items, null);
         e.target.value = '';
       };
@@ -945,11 +1059,10 @@
       } else if (e.key === 'ArrowLeft') goPrev();
       else if (e.key === 'ArrowRight') goNext();
       else if (e.key.toLowerCase() === 'r') speak(q[currentIndex].hanzi);
-      else if (e.key === '1') gradeCurrent('again');
-      else if (e.key === '2') gradeCurrent('hard');
-      else if (e.key === '3') gradeCurrent('good');
     });
 
+    initTagSelects();
+    rebuildQueue(false);
     if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
     renderStudy();
     syncFromSheet();
